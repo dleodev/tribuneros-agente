@@ -8,9 +8,10 @@ lo que se ve acá es lo mismo que tiene la tienda.
 
 Qué hace este servidor, en tres cosas:
 
-  · GET /api/catalogo   los productos publicados que tienen stock, con sus
-                        talles (los mismos de Tiendanube) y cuántas unidades
-                        quedan de cada uno.
+  · GET /api/catalogo   los productos publicados, con sus talles (los mismos
+                        de Tiendanube) y cuántas unidades quedan de cada uno;
+                        los que no tienen stock salen como agotados. Además,
+                        los packs surtidos en promoción.
   · GET /img/<id>/<n>   la foto del producto. Pasa por acá porque la CDN de
                         Tiendanube rechaza los pedidos que no parecen de un
                         navegador, y así además se guarda en memoria.
@@ -50,6 +51,15 @@ WHATSAPP = os.getenv("MAYORISTA_WHATSAPP", "5491178173282").strip()
 # Precio por unidad según el total de camisetas del pedido. Del más alto al más bajo.
 TRAMOS = [{"desde": 12, "precio": 35000}, {"desde": 6, "precio": 38000}]
 MINIMO = 6
+
+# Packs surtidos en promoción: precio cerrado, equipos y talles los arma el equipo.
+PACKS = [
+    {"id": "pack6", "cantidad": 6, "precio": 180000},
+    {"id": "pack12", "cantidad": 12, "precio": 300000},
+    {"id": "pack24", "cantidad": 24, "precio": 552000},
+]
+PACK_EQUIPOS = "Boca, River, internacional y Argentina"
+PACK_TALLES = "S, M, L, XL y XXL variados"
 
 ORDEN_DE_TALLES = ["XS", "S", "M", "L", "XL", "XXL", "XXXL"]
 
@@ -107,7 +117,8 @@ def _clave_de_talle(talle: str) -> tuple[int, str]:
 
 
 def armar_catalogo(productos: list[dict]) -> tuple[list[dict], dict[int, list[str]]]:
-    """Los productos publicados con stock. Devuelve (catálogo, urls de fotos)."""
+    """Todos los productos publicados con foto. Los que no tienen stock van al
+    final, marcados como agotados. Devuelve (catálogo, urls de fotos)."""
     catalogo: list[dict] = []
     imagenes: dict[int, list[str]] = {}
 
@@ -124,8 +135,6 @@ def armar_catalogo(productos: list[dict]) -> tuple[list[dict], dict[int, list[st
                 continue
             etiqueta = ", ".join(x.get("es", "") for x in v.get("values") or [] if x.get("es")) or "Único"
             talles.append({"talle": etiqueta, "stock": int(stock)})
-        if not talles:
-            continue
         talles.sort(key=lambda t: _clave_de_talle(t["talle"]))
 
         fotos = []
@@ -147,8 +156,11 @@ def armar_catalogo(productos: list[dict]) -> tuple[list[dict], dict[int, list[st
                 "version": version_de(nombre),
                 "fotos": len(fotos),
                 "talles": talles,
+                "agotado": not talles,
             }
         )
+    # sort es estable: dentro de cada grupo se respeta el orden de Tiendanube.
+    catalogo.sort(key=lambda p: p["agotado"])
     return catalogo, imagenes
 
 
@@ -217,6 +229,9 @@ def api_catalogo(response: Response) -> dict:
         "productos": _cache["catalogo"],
         "tramos": TRAMOS,
         "minimo": MINIMO,
+        "packs": PACKS,
+        "packEquipos": PACK_EQUIPOS,
+        "packTalles": PACK_TALLES,
         "limitarStock": LIMITAR_STOCK,
         "whatsapp": WHATSAPP,
     }

@@ -69,10 +69,20 @@ def test_no_entran_los_ocultos():
     assert catalogo == []
 
 
-def test_no_entra_lo_que_no_tiene_stock():
+def test_lo_que_no_tiene_stock_entra_como_agotado():
     catalogo, _ = servidor.armar_catalogo([producto(talles=(("M", 0), ("L", 0)))])
 
-    assert catalogo == []
+    assert catalogo[0]["agotado"] is True
+    assert catalogo[0]["talles"] == []
+
+
+def test_los_agotados_van_al_final():
+    catalogo, _ = servidor.armar_catalogo(
+        [producto(id=1, talles=(("M", 0),)), producto(id=2), producto(id=3, talles=(("L", 0),)), producto(id=4)]
+    )
+
+    assert [p["id"] for p in catalogo] == [2, 4, 1, 3]
+    assert [p["agotado"] for p in catalogo] == [False, False, True, True]
 
 
 def test_un_talle_sin_stock_no_se_ofrece():
@@ -160,6 +170,15 @@ def test_la_api_devuelve_catalogo_y_reglas(cliente, monkeypatch):
     assert d["productos"][0]["nombre"] == "Boca Juniors - Titular 26/27"
     assert d["productos"][0]["version"] == "jugador"
     assert "no-store" in r.headers["cache-control"]
+
+
+def test_la_api_devuelve_los_packs_en_promocion(cliente, monkeypatch):
+    monkeypatch.setattr(servidor, "_traer_productos", lambda: [producto()])
+
+    d = cliente.get("/api/catalogo").json()
+
+    assert [(p["cantidad"], p["precio"]) for p in d["packs"]] == [(6, 180000), (12, 300000), (24, 552000)]
+    assert "Boca" in d["packEquipos"]
 
 
 def test_el_catalogo_se_guarda_unos_minutos(cliente, monkeypatch):

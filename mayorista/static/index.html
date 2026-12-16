@@ -244,6 +244,30 @@ a { color: inherit; }
 .talle small { display: block; color: var(--texto-suave); font-weight: 500; font-size: 13px; }
 .paso button:disabled { opacity: .35; cursor: not-allowed; }
 @media (max-width: 860px) { .reglas .wrap { grid-template-columns: minmax(0, 1fr); gap: 16px; padding-block: 22px; } }
+
+/* packs en promoción */
+.promos { padding-block: 44px 4px; }
+.promos .etiqueta { color: var(--mostaza-claro); }
+.promos h2 { font-family: var(--display); font-size: clamp(28px, 4vw, 40px); line-height: 1.1; margin: 8px 0 8px; text-wrap: balance; }
+.promos .intro { color: var(--texto-suave); max-width: 60ch; margin: 0 0 26px; }
+.packs { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 20px 16px; }
+.pack { position: relative; background: var(--crema); color: var(--tinta); border: 2px dashed var(--tinta); border-radius: 16px; padding: 24px 20px 18px; display: flex; flex-direction: column; gap: 6px; }
+.pack .promo-tag { position: absolute; top: -13px; left: 18px; background: var(--bordo); color: var(--crema); font-size: 11px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; padding: 4px 10px; border-radius: 4px; }
+.pack .cant { font-weight: 800; font-size: 15px; letter-spacing: .08em; text-transform: uppercase; }
+.pack .cant b { font-family: var(--display); font-size: 40px; font-weight: 800; letter-spacing: 0; line-height: 1; margin-right: 6px; }
+.pack .monto { font-family: var(--display); font-weight: 800; font-size: clamp(30px, 4vw, 40px); line-height: 1; font-variant-numeric: tabular-nums; }
+.pack .cu { font-weight: 800; color: var(--bordo); }
+.pack .det { color: var(--tinta-suave); font-size: 14px; margin: 0; }
+.pack .acciones { margin-top: auto; padding-top: 10px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.pack .agregar-pack { width: 100%; background: var(--tinta); color: var(--crema); border: 0; border-radius: 10px; min-height: 44px; font-weight: 800; font-size: 14px; }
+.pack .paso button { background: var(--crema); color: var(--tinta); border-color: var(--tinta); }
+.pack .en-pedido { font-weight: 800; color: var(--pino); font-size: 14px; }
+
+/* modelos sin stock */
+.card.agotado .foto { cursor: default; }
+.card.agotado .foto img { filter: grayscale(1); opacity: .5; }
+.badge.agotado-tag { left: auto; right: 10px; background: var(--bordo); color: var(--crema); border-color: var(--bordo); }
+.agregar:disabled, .agregar:disabled:hover { border-color: var(--linea); color: var(--texto-suave); background: transparent; cursor: not-allowed; }
 </style>
 </head>
 <body>
@@ -277,6 +301,13 @@ a { color: inherit; }
   <div><span class="etiqueta">Antes de pedir</span><h3>El pago asegura las prendas</h3><p>Hasta que no llegue el pago, las prendas no quedan aseguradas. Cuando llega, se descuentan del stock de la web.</p></div>
   <div><span class="etiqueta">Envío</span><h3>Andreani o vía cargo</h3><p>Despachamos por Andreani o vía cargo. El envío es a cargo del comprador.</p></div>
   <div><span class="etiqueta">Pago</span><h3>Transferencia o efectivo</h3><p>Solo aceptamos transferencia o efectivo. Una persona del equipo te pasa los datos al confirmar el pedido.</p></div>
+</div></section>
+
+<section class="promos" id="promos" aria-labelledby="promosTitulo" hidden><div class="wrap">
+  <span class="etiqueta">Promoción</span>
+  <h2 id="promosTitulo">Comenzá a emprender con un pack</h2>
+  <p class="intro" id="promosIntro"></p>
+  <div class="packs" id="packs"></div>
 </div></section>
 
 <main class="catalogo" id="catalogo"><div class="wrap">
@@ -333,7 +364,7 @@ a { color: inherit; }
 
 <script>
 /* La configuración y los productos vienen del servidor (/api/catalogo). */
-let CFG = { tramos: [{ desde: 12, precio: 35000 }, { desde: 6, precio: 38000 }], minimo: 6, limitarStock: true, whatsapp: "5491178173282" };
+let CFG = { tramos: [{ desde: 12, precio: 35000 }, { desde: 6, precio: 38000 }], minimo: 6, limitarStock: true, whatsapp: "5491178173282", packs: [], packEquipos: "", packTalles: "" };
 const CATS = [["todas", "Todas"], ["arg", "Fútbol argentino"], ["sel", "Selección"], ["int", "Internacional"], ["retro", "Retro"]];
 const VERS = [["todas", "Todas"], ["jugador", "Versión jugador"], ["fan", "Versión fan"]];
 const NOMBRE_CAT = { arg: "Fútbol argentino", sel: "Selección", int: "Internacional", retro: "Retro" };
@@ -345,20 +376,30 @@ const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": 
 let PRODUCTOS = [], porId = new Map();
 let filtroCat = "todas", filtroVer = "todas", texto = "";
 let pedido = {}; // id -> { "M": 2, "L": 1 }
+let packs = {}; // "pack12" -> 1
 let editando = null, borrador = {};
 let datosGuardados = { nombre: "", negocio: "", notas: "" };
 
 try {
   const g = JSON.parse(localStorage.getItem("tribuneros-mayorista") || "{}");
   if (g && g.pedido) pedido = g.pedido;
+  if (g && g.packs) packs = g.packs;
   if (g && g.datos) datosGuardados = g.datos;
 } catch (e) {}
 function datos() { return { nombre: ($("fNombre") || {}).value || "", negocio: ($("fNegocio") || {}).value || "", notas: ($("fNotas") || {}).value || "" }; }
-function guardar() { try { localStorage.setItem("tribuneros-mayorista", JSON.stringify({ pedido, datos: datosGuardados })); } catch (e) {} }
+function guardar() { try { localStorage.setItem("tribuneros-mayorista", JSON.stringify({ pedido, packs, datos: datosGuardados })); } catch (e) {} }
 
 const unidadesDe = (id) => Object.values(pedido[id] || {}).reduce((a, b) => a + b, 0);
-const total = () => Object.keys(pedido).reduce((a, id) => a + unidadesDe(id), 0);
+const sueltas = () => Object.keys(pedido).reduce((a, id) => a + unidadesDe(id), 0);
+const packDe = (id) => CFG.packs.find((k) => k.id === id);
+const packsElegidos = () => CFG.packs.filter((k) => packs[k.id] > 0);
+const unidadesPacks = () => packsElegidos().reduce((a, k) => a + k.cantidad * packs[k.id], 0);
+const importePacks = () => packsElegidos().reduce((a, k) => a + k.precio * packs[k.id], 0);
+/* Los packs cuentan para el mínimo y para el tramo de las camisetas sueltas. */
+const total = () => sueltas() + unidadesPacks();
 function precioUnidad(n) { const t = CFG.tramos.find((t) => n >= t.desde); return t ? t.precio : null; }
+function importeTotal() { const pu = precioUnidad(total()); return importePacks() + (pu || 0) * sueltas(); }
+const nombrePack = (k) => `Pack x${k.cantidad} camisetas`;
 const detalleTalles = (m) => Object.entries(m).filter(([, n]) => n > 0).map(([t, n]) => `${t} x${n}`).join(", ");
 const nombreVersion = (v) => (v === "jugador" ? "Versión jugador" : "Versión fan");
 const maximoDe = (t) => (CFG.limitarStock ? t.stock : 99);
@@ -387,30 +428,60 @@ function armarFiltros() {
 function tarjeta(p) {
   const n = unidadesDe(p.id);
   const cats = p.cats.map((c) => NOMBRE_CAT[c]).join(" · ");
-  const img2 = p.fotos > 1 ? `<img src="/img/${p.id}/2" alt="" loading="lazy" width="480" height="480">` : "";
-  return `<article class="card">
-    <button class="foto" type="button" data-abrir="${p.id}" aria-label="Elegir talles de ${esc(p.nombre)}">
+  const img2 = p.fotos > 1 && !p.agotado ? `<img src="/img/${p.id}/2" alt="" loading="lazy" width="480" height="480">` : "";
+  const abrir = p.agotado ? "disabled" : `data-abrir="${p.id}"`;
+  return `<article class="card${p.agotado ? " agotado" : ""}">
+    <button class="foto" type="button" ${abrir} aria-label="${p.agotado ? `${esc(p.nombre)}, agotado` : `Elegir talles de ${esc(p.nombre)}`}">
       <img src="/img/${p.id}/1" alt="Camiseta ${esc(p.nombre)}" loading="lazy" width="480" height="480">${img2}
       <span class="badge ${p.version === "fan" ? "fan" : ""}">${nombreVersion(p.version)}</span>
+      ${p.agotado ? `<span class="badge agotado-tag">Agotado</span>` : ""}
     </button>
     <div class="info">
       <span class="cats">${cats}</span>
       <h3>${esc(p.nombre)}</h3>
       <span class="en-pedido">${n ? `${n} en tu pedido` : ""}</span>
-      <button class="agregar" type="button" data-abrir="${p.id}">${n ? "Editar talles" : "Agregar al pedido"}</button>
+      <button class="agregar" type="button" ${abrir}>${p.agotado ? "Sin stock" : n ? "Editar talles" : "Agregar al pedido"}</button>
     </div></article>`;
 }
 function pintarGrilla() {
   const lista = PRODUCTOS.filter((p) => pasa(p, filtroCat, filtroVer, texto));
+  const conStock = lista.filter((p) => !p.agotado).length;
   $("grilla").innerHTML = lista.map(tarjeta).join("");
   $("vacio").hidden = lista.length > 0 || PRODUCTOS.length === 0;
-  $("cuenta").textContent = PRODUCTOS.length ? `${lista.length} ${lista.length === 1 ? "modelo" : "modelos"} con stock` : "";
+  $("cuenta").textContent = PRODUCTOS.length ? `${lista.length} ${lista.length === 1 ? "modelo" : "modelos"}, ${conStock} con stock` : "";
 }
+
+/* packs en promoción */
+function pintarPacks() {
+  $("promos").hidden = !CFG.packs.length;
+  if (!CFG.packs.length) return;
+  $("promosIntro").textContent = `Packs surtidos de ${CFG.packEquipos}, con talles ${CFG.packTalles}. Precio cerrado por pack: armamos el surtido y te lo confirmamos por WhatsApp.`;
+  $("packs").innerHTML = CFG.packs.map((k) => {
+    const n = packs[k.id] || 0;
+    const acciones = n
+      ? `<span class="en-pedido">${n} en tu pedido</span><div class="paso">
+          <button type="button" data-pack="${k.id}" data-d="-1" aria-label="Un ${esc(nombrePack(k))} menos">−</button><output aria-live="polite">${n}</output>
+          <button type="button" data-pack="${k.id}" data-d="1" aria-label="Un ${esc(nombrePack(k))} más">+</button></div>`
+      : `<button class="agregar-pack" type="button" data-pack="${k.id}" data-d="1">Agregar al pedido</button>`;
+    return `<article class="pack"><span class="promo-tag">Promoción</span>
+      <div class="cant">Pack <b>x${k.cantidad}</b> camisetas</div>
+      <div class="monto">${peso(k.precio)}</div>
+      <div class="cu">Quedan a ${peso(Math.round(k.precio / k.cantidad))} cada una</div>
+      <p class="det">${esc(CFG.packEquipos)}. Talles ${esc(CFG.packTalles)}.</p>
+      <div class="acciones">${acciones}</div></article>`;
+  }).join("");
+}
+$("packs").addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-pack]"); if (!b) return;
+  const n = Math.max(0, Math.min(99, (packs[b.dataset.pack] || 0) + Number(b.dataset.d)));
+  if (n) packs[b.dataset.pack] = n; else delete packs[b.dataset.pack];
+  actualizar();
+});
 function refrescar() { armarFiltros(); pintarGrilla(); }
 
 /* hoja de talles */
 function abrirTalles(id) {
-  const p = porId.get(id); if (!p) return;
+  const p = porId.get(id); if (!p || p.agotado) return;
   editando = id; borrador = { ...(pedido[id] || {}) };
   $("tImg").src = `/img/${p.id}/1`; $("tImg").alt = "";
   $("tNombre").textContent = p.nombre; $("tVersion").textContent = nombreVersion(p.version);
@@ -442,35 +513,42 @@ $("tGuardar").addEventListener("click", () => {
 
 /* pedido */
 function mensaje() {
-  const d = datos(); const n = total(); const pu = precioUnidad(n);
+  const d = datos(); const n = total(); const s = sueltas(); const pu = precioUnidad(n);
+  const lineasPacks = packsElegidos().map((k) => `- ${nombrePack(k)} x${packs[k.id]}: ${peso(k.precio * packs[k.id])} (surtido ${CFG.packEquipos}, talles ${CFG.packTalles})`);
   const lineas = Object.keys(pedido).map((id, i) => { const p = porId.get(Number(id)); return `${i + 1}) ${p.nombre} (${p.version === "jugador" ? "Jugador" : "Fan"})\n   ${detalleTalles(pedido[id])}`; });
-  return ["*PEDIDO MAYORISTA - Tribuneros*", d.nombre && `Nombre: ${d.nombre}`, d.negocio && `Negocio / ciudad: ${d.negocio}`, "", ...lineas, "",
-    `Total: ${n} ${n === 1 ? "camiseta" : "camisetas"}`, pu && `Precio por unidad: ${peso(pu)}`, pu && `Total: ${peso(pu * n)}`, d.notas ? `\nNotas: ${d.notas}` : false, "", CONDICIONES].filter((x) => x === "" || Boolean(x)).join("\n");
+  return ["*PEDIDO MAYORISTA - Tribuneros*", d.nombre ? `Nombre: ${d.nombre}` : false, d.negocio ? `Negocio / ciudad: ${d.negocio}` : false, "",
+    lineasPacks.length && "*Packs en promoción*", ...lineasPacks, lineasPacks.length && lineas.length && "",
+    lineas.length && lineasPacks.length && "*Camisetas sueltas*", ...lineas, "",
+    `Total: ${n} ${n === 1 ? "camiseta" : "camisetas"}`, s && pu && `Precio por unidad (sueltas): ${peso(pu)}`, pu && `Total: ${peso(importeTotal())}`, d.notas ? `\nNotas: ${d.notas}` : false, "", CONDICIONES].filter((x) => x === "" || Boolean(x)).join("\n");
 }
 function pintarPedido() {
-  const ids = Object.keys(pedido); const n = total(); const pu = precioUnidad(n);
+  const ids = Object.keys(pedido); const n = total(); const s = sueltas(); const pu = precioUnidad(n);
   const actuales = datos(); if (actuales.nombre || actuales.negocio || actuales.notas) datosGuardados = actuales;
-  if (!ids.length) {
+  if (!ids.length && !packsElegidos().length) {
     $("pCuerpo").innerHTML = `<p class="nota">Todavía no sumaste camisetas. Elegí un modelo del catálogo y cargá los talles.</p>`;
     $("pPie").innerHTML = `<button class="secundario" type="button" data-cerrar>Seguir mirando</button>`; return;
   }
   const lineas = ids.map((id) => { const p = porId.get(Number(id)); return `<div class="linea-ped"><img src="/img/${p.id}/1" alt="">
     <div><h4>${esc(p.nombre)}</h4><div class="det">${nombreVersion(p.version)} · ${unidadesDe(id)} u.</div><div class="det">${esc(detalleTalles(pedido[id]))}</div></div>
     <div class="acc"><button type="button" data-editar="${id}">Editar</button><button type="button" data-quitar="${id}">Quitar</button></div></div>`; }).join("");
+  const lineasPacks = packsElegidos().map((k) => `<div class="linea-ped"><img src="logo.png" alt="" style="object-fit:contain;background:var(--noche);padding:6px">
+    <div><h4>${esc(nombrePack(k))}</h4><div class="det">Promoción · ${packs[k.id]} ${packs[k.id] === 1 ? "pack" : "packs"} · ${peso(k.precio * packs[k.id])}</div><div class="det">Surtido, talles ${esc(CFG.packTalles)}</div></div>
+    <div class="acc"><button type="button" data-quitar-pack="${k.id}">Quitar</button></div></div>`).join("");
   const minimo = CFG.minimo;
   const proximo = CFG.tramos.slice().reverse().find((t) => n < t.desde);
   const meta = proximo ? proximo.desde : CFG.tramos[0].desde;
   const aviso = n < minimo ? `Te faltan <b>${minimo - n}</b> para el pedido mínimo de ${minimo} camisetas.`
+    : !s ? `Con los packs ya cumplís el pedido mínimo. Si sumás camisetas sueltas, pagás <b>${peso(pu)}</b> cada una.`
     : proximo ? `Sumando <b>${proximo.desde - n}</b> más pagás <b>${peso(proximo.precio)}</b> cada una.`
     : `Tenés el mejor precio: <b>${peso(pu)}</b> cada una.`;
   const f = datosGuardados;
-  $("pCuerpo").innerHTML = `${lineas}
+  $("pCuerpo").innerHTML = `${lineasPacks}${lineas}
     <div class="meter"><div class="barra" role="progressbar" aria-valuemin="0" aria-valuemax="${meta}" aria-valuenow="${Math.min(n, meta)}"><i style="width:${Math.min(100, (n / meta) * 100)}%"></i></div><p>${aviso}</p></div>
     <div class="campo"><label for="fNombre">Tu nombre</label><input id="fNombre" autocomplete="name" value="${esc(f.nombre)}"></div>
     <div class="campo"><label for="fNegocio">Negocio y ciudad</label><input id="fNegocio" autocomplete="organization" value="${esc(f.negocio)}"></div>
     <div class="campo"><label for="fNotas">Notas del pedido (opcional)</label><textarea id="fNotas">${esc(f.notas)}</textarea></div>`;
   $("pPie").innerHTML = `<div class="totales"><div><span>Camisetas</span><b>${n}</b></div>
-    ${pu ? `<div><span>Precio por unidad</span><b>${peso(pu)}</b></div><div class="gran"><span>Total</span><span>${peso(pu * n)}</span></div>` : `<div><span>Precio por unidad</span><b>desde ${minimo} camisetas</b></div>`}</div>
+    ${pu ? `${packsElegidos().length ? `<div><span>Packs</span><b>${peso(importePacks())}</b></div>` : ""}${s ? `<div><span>Precio por unidad${packsElegidos().length ? " (sueltas)" : ""}</span><b>${peso(pu)}</b></div>` : ""}<div class="gran"><span>Total</span><span>${peso(importeTotal())}</span></div>` : `<div><span>Precio por unidad</span><b>desde ${minimo} camisetas</b></div>`}</div>
     <a class="primario" id="enviarWA" href="#" target="_blank" rel="noopener" aria-disabled="${n < minimo}">${n < minimo ? `Sumá ${minimo - n} más para enviar` : "Enviar pedido por WhatsApp"}</a>
     <button class="secundario" id="copiar" type="button">Copiar pedido</button>
     <p class="nota" id="notaCopia">Se abre tu WhatsApp con el pedido escrito. Las prendas quedan aseguradas cuando llega el pago. Envío por Andreani o vía cargo, a cargo del comprador. Pago solo por transferencia o efectivo.</p>`;
@@ -484,6 +562,8 @@ $("hojaPedido").addEventListener("input", () => { datosGuardados = datos(); actu
 $("hojaPedido").addEventListener("click", (e) => {
   const q = e.target.closest("[data-quitar]"); const ed = e.target.closest("[data-editar]");
   if (q) { delete pedido[q.dataset.quitar]; actualizar(); pintarPedido(); }
+  const qp = e.target.closest("[data-quitar-pack]");
+  if (qp) { delete packs[qp.dataset.quitarPack]; actualizar(); pintarPedido(); }
   if (ed) { cerrarTodo(); abrirTalles(Number(ed.dataset.editar)); }
   const wa = e.target.closest("#enviarWA"); if (wa && total() < CFG.minimo) e.preventDefault();
   if (e.target.closest("#copiar")) {
@@ -511,7 +591,7 @@ $("q").addEventListener("input", (e) => { texto = e.target.value.trim().toLowerC
 function actualizar() {
   const n = total(); $("nCab").textContent = n; $("nBarra").textContent = n;
   $("barraMovil").classList.toggle("on", n > 0);
-  guardar(); pintarGrilla();
+  guardar(); pintarGrilla(); pintarPacks();
 }
 
 /* Lo que quedó guardado en el navegador puede estar viejo: sin ese modelo o talle,
@@ -528,6 +608,7 @@ function depurarPedido() {
     if (Object.keys(mantener).length) limpio[Number(id)] = mantener;
   }
   pedido = limpio;
+  packs = Object.fromEntries(Object.entries(packs).filter(([k, n]) => packDe(k) && n > 0));
 }
 
 async function cargar() {
@@ -536,7 +617,7 @@ async function cargar() {
     const r = await fetch("/api/catalogo", { cache: "no-store" });
     if (!r.ok) throw new Error(r.status);
     const d = await r.json();
-    CFG = { tramos: d.tramos, minimo: d.minimo, limitarStock: d.limitarStock, whatsapp: d.whatsapp };
+    CFG = { tramos: d.tramos, minimo: d.minimo, limitarStock: d.limitarStock, whatsapp: d.whatsapp, packs: d.packs || [], packEquipos: d.packEquipos || "", packTalles: d.packTalles || "" };
     PRODUCTOS = d.productos; porId = new Map(PRODUCTOS.map((p) => [p.id, p]));
     $("waDirecto").href = `https://wa.me/${CFG.whatsapp}`;
     depurarPedido(); $("estado").hidden = true;
