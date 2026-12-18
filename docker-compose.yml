@@ -67,7 +67,7 @@ services:
     environment:
       PROVEEDOR: ${PROVEEDOR:-openai}
       OPENAI_API_KEY: ${OPENAI_API_KEY}
-      MODELO_OPENAI: ${MODELO_OPENAI:-gpt-5}
+      MODELO_OPENAI: ${MODELO_OPENAI:-gpt-5.5}
       MODO: produccion
       # Postgres está en la misma red: se le habla por el nombre del servicio.
       POSTGRES_DSN: postgresql://${POSTGRES_USER:-tribuneros}:${POSTGRES_PASSWORD}@postgres:5432/agente
@@ -101,7 +101,7 @@ services:
     environment:
       PROVEEDOR: ${PROVEEDOR:-openai}
       OPENAI_API_KEY: ${OPENAI_API_KEY}
-      MODELO_OPENAI: ${MODELO_OPENAI:-gpt-5}
+      MODELO_OPENAI: ${MODELO_OPENAI:-gpt-5.5}
       # Es un banco de ensayo: la conversación no necesita sobrevivir a un deploy.
       MODO: test
       SQLITE_RUTA: datos/conversaciones.db
