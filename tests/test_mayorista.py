@@ -166,9 +166,10 @@ def test_la_api_devuelve_catalogo_y_reglas(cliente, monkeypatch):
     assert r.status_code == 200
     d = r.json()
     assert d["minimo"] == 6
-    assert d["tramos"] == [{"desde": 12, "precio": 35000}, {"desde": 6, "precio": 38000}]
+    assert d["tramos"] == [{"desde": 12, "precio": 30000}, {"desde": 6, "precio": 35000}]
     assert d["productos"][0]["nombre"] == "Boca Juniors - Titular 26/27"
     assert d["productos"][0]["version"] == "jugador"
+    assert d["productos"][0]["calidad"] == "g5"
     assert "no-store" in r.headers["cache-control"]
 
 
@@ -261,3 +262,10 @@ def test_la_pagina_enlaza_el_favicon(cliente):
     assert 'rel="icon" href="favicon.svg"' in texto
     assert 'rel="apple-touch-icon"' in texto
     assert 'rel="manifest"' in texto
+
+
+def test_la_calidad_sale_de_la_categoria():
+    assert servidor.calidad_de(["arg"]) == "g5"
+    assert servidor.calidad_de(["sel", "retro"]) == "g5"
+    assert servidor.calidad_de(["int", "retro"]) == "china"
+    assert servidor.calidad_de(["retro"]) == "china"

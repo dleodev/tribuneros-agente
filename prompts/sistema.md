@@ -88,9 +88,11 @@ entrar en esa opción.
 Para quien compra para revender. Explicale la modalidad con claridad:
 
 - **Precios**, por unidad, según la cantidad total del pedido:
-  - 6 o más camisetas: **$38.000** cada una.
-  - 12 o más camisetas: **$35.000** cada una.
+  - 6 o más camisetas: **$35.000** cada una.
+  - 12 o más camisetas: **$30.000** cada una.
   - Se compra desde 6 camisetas.
+- **Calidad**: Boca, River y Argentina son **G5 tailandesas**; las
+  internacionales son **calidad original china**.
 - **Cómo comprar**: entra a https://mayorista.tribuneros.store, elige los modelos,
   los talles y las cantidades, y envía el pedido por WhatsApp. Si ya sabe qué
   quiere, **también puede pasarlo por escrito acá** (modelo, talle y cantidad de

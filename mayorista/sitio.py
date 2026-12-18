@@ -49,7 +49,7 @@ LIMITAR_STOCK = os.getenv("MAYORISTA_LIMITAR_STOCK", "true").strip().lower() in 
 WHATSAPP = os.getenv("MAYORISTA_WHATSAPP", "5491178173282").strip()
 
 # Precio por unidad según el total de camisetas del pedido. Del más alto al más bajo.
-TRAMOS = [{"desde": 12, "precio": 35000}, {"desde": 6, "precio": 38000}]
+TRAMOS = [{"desde": 12, "precio": 30000}, {"desde": 6, "precio": 35000}]
 MINIMO = 6
 
 # Packs surtidos en promoción: precio cerrado, equipos y talles los arma el equipo.
@@ -111,6 +111,11 @@ def version_de(nombre: str) -> str:
     return "jugador" if re.search(r"versi[oó]n jugador|tela jugador", nombre, re.IGNORECASE) else "fan"
 
 
+def calidad_de(categorias: list[str]) -> str:
+    """Boca, River y Argentina son G5 tailandesas; lo internacional, original china."""
+    return "g5" if {"arg", "sel"} & set(categorias) else "china"
+
+
 def _clave_de_talle(talle: str) -> tuple[int, str]:
     base = talle.split(" - ")[0].strip().upper()
     return (ORDEN_DE_TALLES.index(base) if base in ORDEN_DE_TALLES else 99, talle)
@@ -147,13 +152,15 @@ def armar_catalogo(productos: list[dict]) -> tuple[list[dict], dict[int, list[st
             continue
 
         nombre = (p.get("name") or {}).get("es") or "Camiseta"
+        cats = categorias_de(p)
         imagenes[p["id"]] = fotos
         catalogo.append(
             {
                 "id": p["id"],
                 "nombre": nombre_limpio(nombre),
-                "cats": categorias_de(p),
+                "cats": cats,
                 "version": version_de(nombre),
+                "calidad": calidad_de(cats),
                 "fotos": len(fotos),
                 "talles": talles,
                 "agotado": not talles,

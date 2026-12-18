@@ -272,7 +272,7 @@ a { color: inherit; }
 </head>
 <body>
 <div class="banda"><div class="wrap">
-  <span>Solo mayoristas</span><span>6 o más: $38.000 c/u</span><span>12 o más: $35.000 c/u</span><span>El pedido sale por WhatsApp</span>
+  <span>Solo mayoristas</span><span>6 o más: $35.000 c/u</span><span>12 o más: $30.000 c/u</span><span>El pedido sale por WhatsApp</span>
 </div></div>
 
 <header class="cab"><div class="wrap">
@@ -292,8 +292,8 @@ a { color: inherit; }
     </ol>
   </div>
   <div class="carteles" aria-label="Precios por cantidad">
-    <div class="cartel"><div class="desde"><b>6</b> o más</div><div class="monto">$38.000<small>c/u</small></div></div>
-    <div class="cartel mejor"><span class="mejor-tag">Mejor precio</span><div class="desde"><b>12</b> o más</div><div class="monto">$35.000<small>c/u</small></div></div>
+    <div class="cartel"><div class="desde"><b>6</b> o más</div><div class="monto">$35.000<small>c/u</small></div></div>
+    <div class="cartel mejor"><span class="mejor-tag">Mejor precio</span><div class="desde"><b>12</b> o más</div><div class="monto">$30.000<small>c/u</small></div></div>
   </div>
 </div></section>
 
@@ -313,7 +313,7 @@ a { color: inherit; }
 <main class="catalogo" id="catalogo"><div class="wrap">
   <div class="filtros">
     <div class="fila" id="filaCat"><span class="etiqueta">Categoría</span></div>
-    <div class="fila" id="filaVer"><span class="etiqueta">Versión</span></div>
+    <div class="fila" id="filaVer"><span class="etiqueta">Calidad</span></div>
     <div class="fila"><span class="etiqueta">Buscar</span><input class="buscar" id="q" type="search" placeholder="Boca, Messi, retro..." autocomplete="off"></div>
   </div>
   <p class="cuenta" id="cuenta"></p>
@@ -364,9 +364,9 @@ a { color: inherit; }
 
 <script>
 /* La configuración y los productos vienen del servidor (/api/catalogo). */
-let CFG = { tramos: [{ desde: 12, precio: 35000 }, { desde: 6, precio: 38000 }], minimo: 6, limitarStock: true, whatsapp: "5491178173282", packs: [], packEquipos: "", packTalles: "" };
+let CFG = { tramos: [{ desde: 12, precio: 30000 }, { desde: 6, precio: 35000 }], minimo: 6, limitarStock: true, whatsapp: "5491178173282", packs: [], packEquipos: "", packTalles: "" };
 const CATS = [["todas", "Todas"], ["arg", "Fútbol argentino"], ["sel", "Selección"], ["int", "Internacional"], ["retro", "Retro"]];
-const VERS = [["todas", "Todas"], ["jugador", "Versión jugador"], ["fan", "Versión fan"]];
+const VERS = [["todas", "Todas"], ["g5", "G5 tailandesa"], ["china", "Original china"]];
 const NOMBRE_CAT = { arg: "Fútbol argentino", sel: "Selección", int: "Internacional", retro: "Retro" };
 const CONDICIONES = "Condiciones: las prendas quedan aseguradas cuando llega el pago; envío por Andreani o vía cargo, a cargo del comprador; pago solo por transferencia o efectivo.";
 
@@ -401,12 +401,12 @@ function precioUnidad(n) { const t = CFG.tramos.find((t) => n >= t.desde); retur
 function importeTotal() { const pu = precioUnidad(total()); return importePacks() + (pu || 0) * sueltas(); }
 const nombrePack = (k) => `Pack x${k.cantidad} camisetas`;
 const detalleTalles = (m) => Object.entries(m).filter(([, n]) => n > 0).map(([t, n]) => `${t} x${n}`).join(", ");
-const nombreVersion = (v) => (v === "jugador" ? "Versión jugador" : "Versión fan");
+const nombreCalidad = (c) => (c === "g5" ? "G5 tailandesa" : "Original china");
 const maximoDe = (t) => (CFG.limitarStock ? t.stock : 99);
 
 function pasa(p, cat, ver, q) {
   if (cat !== "todas" && !p.cats.includes(cat)) return false;
-  if (ver !== "todas" && p.version !== ver) return false;
+  if (ver !== "todas" && p.calidad !== ver) return false;
   if (q && !p.nombre.toLowerCase().includes(q)) return false;
   return true;
 }
@@ -433,7 +433,7 @@ function tarjeta(p) {
   return `<article class="card${p.agotado ? " agotado" : ""}">
     <button class="foto" type="button" ${abrir} aria-label="${p.agotado ? `${esc(p.nombre)}, agotado` : `Elegir talles de ${esc(p.nombre)}`}">
       <img src="/img/${p.id}/1" alt="Camiseta ${esc(p.nombre)}" loading="lazy" width="480" height="480">${img2}
-      <span class="badge ${p.version === "fan" ? "fan" : ""}">${nombreVersion(p.version)}</span>
+      <span class="badge ${p.calidad === "china" ? "fan" : ""}">${nombreCalidad(p.calidad)}</span>
       ${p.agotado ? `<span class="badge agotado-tag">Agotado</span>` : ""}
     </button>
     <div class="info">
@@ -484,7 +484,7 @@ function abrirTalles(id) {
   const p = porId.get(id); if (!p || p.agotado) return;
   editando = id; borrador = { ...(pedido[id] || {}) };
   $("tImg").src = `/img/${p.id}/1`; $("tImg").alt = "";
-  $("tNombre").textContent = p.nombre; $("tVersion").textContent = nombreVersion(p.version);
+  $("tNombre").textContent = p.nombre; $("tVersion").textContent = nombreCalidad(p.calidad);
   $("tNota").textContent = CFG.limitarStock ? "Cargá cuántas camisetas de cada talle. Solo se muestran los talles con stock." : "Cargá cuántas camisetas de cada talle.";
   pintarTalles(); mostrar("hojaTalles");
 }
@@ -515,7 +515,7 @@ $("tGuardar").addEventListener("click", () => {
 function mensaje() {
   const d = datos(); const n = total(); const s = sueltas(); const pu = precioUnidad(n);
   const lineasPacks = packsElegidos().map((k) => `- ${nombrePack(k)} x${packs[k.id]}: ${peso(k.precio * packs[k.id])} (surtido ${CFG.packEquipos}, talles ${CFG.packTalles})`);
-  const lineas = Object.keys(pedido).map((id, i) => { const p = porId.get(Number(id)); return `${i + 1}) ${p.nombre} (${p.version === "jugador" ? "Jugador" : "Fan"})\n   ${detalleTalles(pedido[id])}`; });
+  const lineas = Object.keys(pedido).map((id, i) => { const p = porId.get(Number(id)); return `${i + 1}) ${p.nombre} (${nombreCalidad(p.calidad)})\n   ${detalleTalles(pedido[id])}`; });
   return ["*PEDIDO MAYORISTA - Tribuneros*", d.nombre ? `Nombre: ${d.nombre}` : false, d.negocio ? `Negocio / ciudad: ${d.negocio}` : false, "",
     lineasPacks.length && "*Packs en promoción*", ...lineasPacks, lineasPacks.length && lineas.length && "",
     lineas.length && lineasPacks.length && "*Camisetas sueltas*", ...lineas, "",
@@ -529,7 +529,7 @@ function pintarPedido() {
     $("pPie").innerHTML = `<button class="secundario" type="button" data-cerrar>Seguir mirando</button>`; return;
   }
   const lineas = ids.map((id) => { const p = porId.get(Number(id)); return `<div class="linea-ped"><img src="/img/${p.id}/1" alt="">
-    <div><h4>${esc(p.nombre)}</h4><div class="det">${nombreVersion(p.version)} · ${unidadesDe(id)} u.</div><div class="det">${esc(detalleTalles(pedido[id]))}</div></div>
+    <div><h4>${esc(p.nombre)}</h4><div class="det">${nombreCalidad(p.calidad)} · ${unidadesDe(id)} u.</div><div class="det">${esc(detalleTalles(pedido[id]))}</div></div>
     <div class="acc"><button type="button" data-editar="${id}">Editar</button><button type="button" data-quitar="${id}">Quitar</button></div></div>`; }).join("");
   const lineasPacks = packsElegidos().map((k) => `<div class="linea-ped"><img src="logo.png" alt="" style="object-fit:contain;background:var(--noche);padding:6px">
     <div><h4>${esc(nombrePack(k))}</h4><div class="det">Promoción · ${packs[k.id]} ${packs[k.id] === 1 ? "pack" : "packs"} · ${peso(k.precio * packs[k.id])}</div><div class="det">Surtido, talles ${esc(CFG.packTalles)}</div></div>
