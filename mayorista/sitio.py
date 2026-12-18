@@ -46,7 +46,7 @@ PUERTO = int(os.getenv("PUERTO", "8000"))
 CACHE_SEGUNDOS = int(os.getenv("MAYORISTA_CACHE_SEGUNDOS", "300"))
 # Con "true" no se puede pedir más unidades de un talle que las que hay.
 LIMITAR_STOCK = os.getenv("MAYORISTA_LIMITAR_STOCK", "true").strip().lower() in ("1", "true", "si", "yes")
-WHATSAPP = os.getenv("MAYORISTA_WHATSAPP", "5491178173282").strip()
+WHATSAPP = os.getenv("MAYORISTA_WHATSAPP", "5491178245963").strip()
 
 # Precio por unidad según el total de camisetas del pedido. Del más alto al más bajo.
 TRAMOS = [{"desde": 12, "precio": 30000}, {"desde": 6, "precio": 35000}]

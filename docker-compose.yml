@@ -151,7 +151,7 @@ services:
       ADMIN_CLAVE: ${ADMIN_CLAVE:-}
       SESION_SECRETO: ${SESION_SECRETO:-}
       # Número al que llega el pedido (con código de país, sin + ni espacios).
-      MAYORISTA_WHATSAPP: ${MAYORISTA_WHATSAPP:-5491178173282}
+      MAYORISTA_WHATSAPP: ${MAYORISTA_WHATSAPP:-5491178245963}
       # Cada cuánto se vuelve a leer Tiendanube.
       MAYORISTA_CACHE_SEGUNDOS: ${MAYORISTA_CACHE_SEGUNDOS:-300}
       # "true": no se puede pedir más unidades de un talle que las que hay.

@@ -208,6 +208,17 @@ a { color: inherit; }
 .campo input, .campo textarea { background: var(--noche); border: 1.5px solid var(--linea); border-radius: 10px; color: var(--texto); padding: 10px 12px; font: inherit; min-height: 44px; width: 100%; }
 .campo textarea { min-height: 72px; resize: vertical; }
 .nota { font-size: 13px; color: var(--texto-suave); margin: 0; }
+.envio { display: grid; gap: 14px; }
+.envio .dos { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+.req { color: var(--mostaza-claro); }
+.opciones { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.opciones legend { font-size: 13px; font-weight: 700; color: var(--texto-suave); margin-bottom: 6px; padding: 0; width: 100%; }
+.opcion { flex: 1 1 140px; position: relative; }
+.opcion input { position: absolute; opacity: 0; pointer-events: none; }
+.opcion span { display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 8px 12px; border: 1.5px solid var(--linea); border-radius: 10px; font-weight: 700; cursor: pointer; }
+.opcion input:checked + span { background: var(--mostaza); border-color: var(--mostaza); color: var(--tinta); }
+.opcion input:focus-visible + span { outline: 2px solid var(--mostaza-claro); outline-offset: 2px; }
+.nota.falta { color: var(--mostaza-claro); }
 
 .barra-movil { display: none; position: fixed; left: 0; right: 0; bottom: 0; z-index: 70; padding: 10px max(16px, env(safe-area-inset-right, 0px)) calc(10px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); background: var(--noche); border-top: 1px solid var(--linea); }
 .barra-movil button { width: 100%; }
@@ -364,7 +375,7 @@ a { color: inherit; }
 
 <script>
 /* La configuración y los productos vienen del servidor (/api/catalogo). */
-let CFG = { tramos: [{ desde: 12, precio: 30000 }, { desde: 6, precio: 35000 }], minimo: 6, limitarStock: true, whatsapp: "5491178173282", packs: [], packEquipos: "", packTalles: "" };
+let CFG = { tramos: [{ desde: 12, precio: 30000 }, { desde: 6, precio: 35000 }], minimo: 6, limitarStock: true, whatsapp: "5491178245963", packs: [], packEquipos: "", packTalles: "" };
 const CATS = [["todas", "Todas"], ["arg", "Fútbol argentino"], ["sel", "Selección"], ["int", "Internacional"], ["retro", "Retro"]];
 const VERS = [["todas", "Todas"], ["g5", "G5 tailandesa"], ["china", "Original china"]];
 const NOMBRE_CAT = { arg: "Fútbol argentino", sel: "Selección", int: "Internacional", retro: "Retro" };
@@ -378,15 +389,29 @@ let filtroCat = "todas", filtroVer = "todas", texto = "";
 let pedido = {}; // id -> { "M": 2, "L": 1 }
 let packs = {}; // "pack12" -> 1
 let editando = null, borrador = {};
-let datosGuardados = { nombre: "", negocio: "", notas: "" };
+/* Datos del comprador y del envío. Los obligatorios se piden antes de enviar. */
+const CAMPOS = ["nombre", "negocio", "envio", "entrega", "destinatario", "dni", "telefono", "direccion", "localidad", "provincia", "cp", "notas"];
+const OBLIGATORIOS = { envio: "el transporte", entrega: "si es a domicilio o sucursal", destinatario: "quién recibe", dni: "el DNI", telefono: "el teléfono", direccion: "la dirección o sucursal", localidad: "la localidad", provincia: "la provincia", cp: "el código postal" };
+const TRANSPORTES = { andreani: "Andreani", viacargo: "Vía Cargo" };
+const ENTREGAS = { domicilio: "A domicilio", sucursal: "Retiro en sucursal" };
+let datosGuardados = Object.fromEntries(CAMPOS.map((k) => [k, ""]));
 
 try {
   const g = JSON.parse(localStorage.getItem("tribuneros-mayorista") || "{}");
   if (g && g.pedido) pedido = g.pedido;
   if (g && g.packs) packs = g.packs;
-  if (g && g.datos) datosGuardados = g.datos;
+  if (g && g.datos) datosGuardados = { ...datosGuardados, ...g.datos };
 } catch (e) {}
-function datos() { return { nombre: ($("fNombre") || {}).value || "", negocio: ($("fNegocio") || {}).value || "", notas: ($("fNotas") || {}).value || "" }; }
+function datos() {
+  const form = $("fEnvio"); if (!form) return datosGuardados;
+  const d = {};
+  for (const k of CAMPOS) {
+    const el = form.elements[k];
+    d[k] = el ? String(el.value || "").trim() : "";
+  }
+  return d;
+}
+const faltantes = () => { const d = datos(); return Object.keys(OBLIGATORIOS).filter((k) => !d[k]); };
 function guardar() { try { localStorage.setItem("tribuneros-mayorista", JSON.stringify({ pedido, packs, datos: datosGuardados })); } catch (e) {} }
 
 const unidadesDe = (id) => Object.values(pedido[id] || {}).reduce((a, b) => a + b, 0);
@@ -516,14 +541,20 @@ function mensaje() {
   const d = datos(); const n = total(); const s = sueltas(); const pu = precioUnidad(n);
   const lineasPacks = packsElegidos().map((k) => `- ${nombrePack(k)} x${packs[k.id]}: ${peso(k.precio * packs[k.id])} (surtido ${CFG.packEquipos}, talles ${CFG.packTalles})`);
   const lineas = Object.keys(pedido).map((id, i) => { const p = porId.get(Number(id)); return `${i + 1}) ${p.nombre} (${nombreCalidad(p.calidad)})\n   ${detalleTalles(pedido[id])}`; });
-  return ["*PEDIDO MAYORISTA - Tribuneros*", d.nombre ? `Nombre: ${d.nombre}` : false, d.negocio ? `Negocio / ciudad: ${d.negocio}` : false, "",
+  const envio = [
+    "*Envío*", `Transporte: ${TRANSPORTES[d.envio] || "-"} (${ENTREGAS[d.entrega] || "-"})`,
+    `Recibe: ${d.destinatario || "-"} · DNI ${d.dni || "-"} · Tel. ${d.telefono || "-"}`,
+    `${d.entrega === "sucursal" ? "Sucursal" : "Dirección"}: ${d.direccion || "-"}`,
+    `${d.localidad || "-"}, ${d.provincia || "-"} (CP ${d.cp || "-"})`,
+  ];
+  return ["*PEDIDO MAYORISTA - Tribuneros*", d.nombre ? `Nombre: ${d.nombre}` : false, d.negocio ? `Negocio: ${d.negocio}` : false, "",
     lineasPacks.length && "*Packs en promoción*", ...lineasPacks, lineasPacks.length && lineas.length && "",
     lineas.length && lineasPacks.length && "*Camisetas sueltas*", ...lineas, "",
-    `Total: ${n} ${n === 1 ? "camiseta" : "camisetas"}`, s && pu && `Precio por unidad (sueltas): ${peso(pu)}`, pu && `Total: ${peso(importeTotal())}`, d.notas ? `\nNotas: ${d.notas}` : false, "", CONDICIONES].filter((x) => x === "" || Boolean(x)).join("\n");
+    `Total: ${n} ${n === 1 ? "camiseta" : "camisetas"}`, s && pu && `Precio por unidad (sueltas): ${peso(pu)}`, pu && `Total: ${peso(importeTotal())}`, "", ...envio, d.notas ? `\nNotas: ${d.notas}` : false, "", CONDICIONES].filter((x) => x === "" || Boolean(x)).join("\n");
 }
 function pintarPedido() {
   const ids = Object.keys(pedido); const n = total(); const s = sueltas(); const pu = precioUnidad(n);
-  const actuales = datos(); if (actuales.nombre || actuales.negocio || actuales.notas) datosGuardados = actuales;
+  datosGuardados = datos();
   if (!ids.length && !packsElegidos().length) {
     $("pCuerpo").innerHTML = `<p class="nota">Todavía no sumaste camisetas. Elegí un modelo del catálogo y cargá los talles.</p>`;
     $("pPie").innerHTML = `<button class="secundario" type="button" data-cerrar>Seguir mirando</button>`; return;
@@ -544,28 +575,55 @@ function pintarPedido() {
   const f = datosGuardados;
   $("pCuerpo").innerHTML = `${lineasPacks}${lineas}
     <div class="meter"><div class="barra" role="progressbar" aria-valuemin="0" aria-valuemax="${meta}" aria-valuenow="${Math.min(n, meta)}"><i style="width:${Math.min(100, (n / meta) * 100)}%"></i></div><p>${aviso}</p></div>
-    <div class="campo"><label for="fNombre">Tu nombre</label><input id="fNombre" autocomplete="name" value="${esc(f.nombre)}"></div>
-    <div class="campo"><label for="fNegocio">Negocio y ciudad</label><input id="fNegocio" autocomplete="organization" value="${esc(f.negocio)}"></div>
-    <div class="campo"><label for="fNotas">Notas del pedido (opcional)</label><textarea id="fNotas">${esc(f.notas)}</textarea></div>`;
+    <form id="fEnvio" class="envio" onsubmit="return false">
+      <div class="campo"><label for="fNombre">Tu nombre</label><input id="fNombre" name="nombre" autocomplete="name" value="${esc(f.nombre)}"></div>
+      <div class="campo"><label for="fNegocio">Negocio (opcional)</label><input id="fNegocio" name="negocio" autocomplete="organization" value="${esc(f.negocio)}"></div>
+      <fieldset class="opciones"><legend>Envío por <span class="req">*</span></legend>
+        ${Object.entries(TRANSPORTES).map(([k, v]) => `<label class="opcion"><input type="radio" name="envio" value="${k}" ${f.envio === k ? "checked" : ""}><span>${v}</span></label>`).join("")}
+      </fieldset>
+      <fieldset class="opciones"><legend>Entrega <span class="req">*</span></legend>
+        ${Object.entries(ENTREGAS).map(([k, v]) => `<label class="opcion"><input type="radio" name="entrega" value="${k}" ${f.entrega === k ? "checked" : ""}><span>${v}</span></label>`).join("")}
+      </fieldset>
+      <div class="campo"><label for="fDest">Nombre y apellido de quien recibe <span class="req">*</span></label><input id="fDest" name="destinatario" autocomplete="name" value="${esc(f.destinatario)}"></div>
+      <div class="dos">
+        <div class="campo"><label for="fDni">DNI <span class="req">*</span></label><input id="fDni" name="dni" inputmode="numeric" value="${esc(f.dni)}"></div>
+        <div class="campo"><label for="fTel">Teléfono <span class="req">*</span></label><input id="fTel" name="telefono" type="tel" autocomplete="tel" value="${esc(f.telefono)}"></div>
+      </div>
+      <div class="campo"><label for="fDir" id="lDir">${f.entrega === "sucursal" ? "Sucursal elegida (nombre o dirección)" : "Dirección (calle, número, piso)"} <span class="req">*</span></label><input id="fDir" name="direccion" autocomplete="street-address" value="${esc(f.direccion)}"></div>
+      <div class="dos">
+        <div class="campo"><label for="fLoc">Localidad <span class="req">*</span></label><input id="fLoc" name="localidad" autocomplete="address-level2" value="${esc(f.localidad)}"></div>
+        <div class="campo"><label for="fProv">Provincia <span class="req">*</span></label><input id="fProv" name="provincia" autocomplete="address-level1" value="${esc(f.provincia)}"></div>
+      </div>
+      <div class="campo"><label for="fCp">Código postal <span class="req">*</span></label><input id="fCp" name="cp" inputmode="numeric" autocomplete="postal-code" value="${esc(f.cp)}"></div>
+      <div class="campo"><label for="fNotas">Notas del pedido (opcional)</label><textarea id="fNotas" name="notas">${esc(f.notas)}</textarea></div>
+    </form>`;
   $("pPie").innerHTML = `<div class="totales"><div><span>Camisetas</span><b>${n}</b></div>
     ${pu ? `${packsElegidos().length ? `<div><span>Packs</span><b>${peso(importePacks())}</b></div>` : ""}${s ? `<div><span>Precio por unidad${packsElegidos().length ? " (sueltas)" : ""}</span><b>${peso(pu)}</b></div>` : ""}<div class="gran"><span>Total</span><span>${peso(importeTotal())}</span></div>` : `<div><span>Precio por unidad</span><b>desde ${minimo} camisetas</b></div>`}</div>
-    <a class="primario" id="enviarWA" href="#" target="_blank" rel="noopener" aria-disabled="${n < minimo}">${n < minimo ? `Sumá ${minimo - n} más para enviar` : "Enviar pedido por WhatsApp"}</a>
+    <a class="primario" id="enviarWA" href="#" target="_blank" rel="noopener" aria-disabled="true">Enviar pedido por WhatsApp</a>
+    <p class="nota falta" id="falta" aria-live="polite"></p>
     <button class="secundario" id="copiar" type="button">Copiar pedido</button>
     <p class="nota" id="notaCopia">Se abre tu WhatsApp con el pedido escrito. Las prendas quedan aseguradas cuando llega el pago. Envío por Andreani o vía cargo, a cargo del comprador. Pago solo por transferencia o efectivo.</p>`;
   actualizarLink();
 }
+const listo = () => total() >= CFG.minimo && !faltantes().length;
 function actualizarLink() {
   const a = $("enviarWA"); if (!a) return;
-  a.href = total() >= CFG.minimo ? `https://wa.me/${CFG.whatsapp}?text=${encodeURIComponent(mensaje())}` : "#";
+  const n = total(); const falta = faltantes();
+  a.href = listo() ? `https://wa.me/${CFG.whatsapp}?text=${encodeURIComponent(mensaje())}` : "#";
+  a.setAttribute("aria-disabled", String(!listo()));
+  a.textContent = n < CFG.minimo ? `Sumá ${CFG.minimo - n} más para enviar` : falta.length ? "Completá los datos de envío" : "Enviar pedido por WhatsApp";
+  $("falta").textContent = n >= CFG.minimo && falta.length ? `Falta: ${falta.map((k) => OBLIGATORIOS[k]).join(", ")}.` : "";
+  const l = $("lDir"); if (l) l.firstChild.textContent = datos().entrega === "sucursal" ? "Sucursal elegida (nombre o dirección) " : "Dirección (calle, número, piso) ";
 }
-$("hojaPedido").addEventListener("input", () => { datosGuardados = datos(); actualizarLink(); guardar(); });
+["input", "change"].forEach((ev) => $("hojaPedido").addEventListener(ev, () => { datosGuardados = datos(); actualizarLink(); guardar(); }));
 $("hojaPedido").addEventListener("click", (e) => {
   const q = e.target.closest("[data-quitar]"); const ed = e.target.closest("[data-editar]");
   if (q) { delete pedido[q.dataset.quitar]; actualizar(); pintarPedido(); }
   const qp = e.target.closest("[data-quitar-pack]");
   if (qp) { delete packs[qp.dataset.quitarPack]; actualizar(); pintarPedido(); }
   if (ed) { cerrarTodo(); abrirTalles(Number(ed.dataset.editar)); }
-  const wa = e.target.closest("#enviarWA"); if (wa && total() < CFG.minimo) e.preventDefault();
+  const wa = e.target.closest("#enviarWA");
+  if (wa && !listo()) { e.preventDefault(); const primero = faltantes()[0]; const el = primero && $("fEnvio").elements[primero]; if (el) (el.length ? el[0] : el).focus(); }
   if (e.target.closest("#copiar")) {
     const nota = $("notaCopia");
     try { navigator.clipboard.writeText(mensaje()).then(() => { nota.textContent = "Pedido copiado. Pegalo en el WhatsApp."; }, () => { nota.textContent = "No se pudo copiar. Usá el botón de WhatsApp."; }); }
