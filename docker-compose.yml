@@ -65,9 +65,11 @@ services:
     expose:
       - "8000"
     environment:
-      PROVEEDOR: ${PROVEEDOR:-openai}
+      PROVEEDOR: ${PROVEEDOR:-gemini}
       OPENAI_API_KEY: ${OPENAI_API_KEY}
       MODELO_OPENAI: ${MODELO_OPENAI:-gpt-5.5}
+      GOOGLE_API_KEY: ${GOOGLE_API_KEY}
+      MODELO_GEMINI: ${MODELO_GEMINI:-gemini-3.5-flash-lite}
       MODO: produccion
       # Postgres está en la misma red: se le habla por el nombre del servicio.
       POSTGRES_DSN: postgresql://${POSTGRES_USER:-tribuneros}:${POSTGRES_PASSWORD}@postgres:5432/agente
@@ -99,9 +101,11 @@ services:
     expose:
       - "8000"
     environment:
-      PROVEEDOR: ${PROVEEDOR:-openai}
+      PROVEEDOR: ${PROVEEDOR:-gemini}
       OPENAI_API_KEY: ${OPENAI_API_KEY}
       MODELO_OPENAI: ${MODELO_OPENAI:-gpt-5.5}
+      GOOGLE_API_KEY: ${GOOGLE_API_KEY}
+      MODELO_GEMINI: ${MODELO_GEMINI:-gemini-3.5-flash-lite}
       # Es un banco de ensayo: la conversación no necesita sobrevivir a un deploy.
       MODO: test
       SQLITE_RUTA: datos/conversaciones.db

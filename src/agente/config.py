@@ -30,7 +30,7 @@ CLAVE_POR_PROVEEDOR = {
 MODELOS_POR_DEFECTO = {
     "claude": "claude-opus-5",
     "openai": "gpt-5.5",
-    "gemini": "gemini-2.5-pro",
+    "gemini": "gemini-3.5-flash-lite",
 }
 
 

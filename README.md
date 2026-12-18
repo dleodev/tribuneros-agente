@@ -719,7 +719,7 @@ la herramienta le sirve. Si está mal escrito, la herramienta no se usa nunca.
 | `GOOGLE_API_KEY` | — | Tu clave de Gemini |
 | `MODELO_CLAUDE` | `claude-opus-5` | Qué modelo de Claude usar |
 | `MODELO_OPENAI` | `gpt-5.5` | Qué modelo de OpenAI usar |
-| `MODELO_GEMINI` | `gemini-2.5-pro` | Qué modelo de Gemini usar |
+| `MODELO_GEMINI` | `gemini-3.5-flash-lite` | Qué modelo de Gemini usar |
 | `MODO` | `test` | `test` (SQLite) o `produccion` (Postgres) |
 | `SQLITE_RUTA` | `datos/conversaciones.db` | Dónde va el archivo, en modo test |
 | `POSTGRES_DSN` | — | La conexión, en modo producción |
