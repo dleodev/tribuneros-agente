@@ -311,7 +311,7 @@ a { color: inherit; }
 <section class="reglas" aria-label="Condiciones de compra"><div class="wrap">
   <div><span class="etiqueta">Antes de pedir</span><h3>El pago asegura las prendas</h3><p>Hasta que no llegue el pago, las prendas no quedan aseguradas. Cuando llega, se descuentan del stock de la web.</p></div>
   <div><span class="etiqueta">Envío</span><h3>Andreani o vía cargo</h3><p>Despachamos por Andreani o vía cargo. El envío es a cargo del comprador.</p></div>
-  <div><span class="etiqueta">Pago</span><h3>Transferencia o efectivo</h3><p>Solo aceptamos transferencia o efectivo. Una persona del equipo te pasa los datos al confirmar el pedido.</p></div>
+  <div><span class="etiqueta">Pago</span><h3>Transferencia</h3><p>El pago es siempre por transferencia. Una persona del equipo te pasa los datos al confirmar el pedido.</p></div>
 </div></section>
 
 <section class="promos" id="promos" aria-labelledby="promosTitulo" hidden><div class="wrap">
@@ -379,7 +379,7 @@ let CFG = { tramos: [{ desde: 12, precio: 30000 }, { desde: 6, precio: 35000 }],
 const CATS = [["todas", "Todas"], ["arg", "Fútbol argentino"], ["sel", "Selección"], ["int", "Internacional"], ["retro", "Retro"]];
 const VERS = [["todas", "Todas"], ["g5", "G5 tailandesa"], ["china", "Original china"]];
 const NOMBRE_CAT = { arg: "Fútbol argentino", sel: "Selección", int: "Internacional", retro: "Retro" };
-const CONDICIONES = "Condiciones: las prendas quedan aseguradas cuando llega el pago; envío por Andreani o vía cargo, a cargo del comprador; pago solo por transferencia o efectivo.";
+const CONDICIONES = "Condiciones: las prendas quedan aseguradas cuando llega el pago; envío por Andreani o vía cargo, a cargo del comprador; pago siempre por transferencia.";
 
 const $ = (id) => document.getElementById(id);
 const peso = (n) => "$" + n.toLocaleString("es-AR");
@@ -602,7 +602,7 @@ function pintarPedido() {
     <a class="primario" id="enviarWA" href="#" target="_blank" rel="noopener" aria-disabled="true">Enviar pedido por WhatsApp</a>
     <p class="nota falta" id="falta" aria-live="polite"></p>
     <button class="secundario" id="copiar" type="button">Copiar pedido</button>
-    <p class="nota" id="notaCopia">Se abre tu WhatsApp con el pedido escrito. Las prendas quedan aseguradas cuando llega el pago. Envío por Andreani o vía cargo, a cargo del comprador. Pago solo por transferencia o efectivo.</p>`;
+    <p class="nota" id="notaCopia">Se abre tu WhatsApp con el pedido escrito. Las prendas quedan aseguradas cuando llega el pago. Envío por Andreani o vía cargo, a cargo del comprador. Pago siempre por transferencia.</p>`;
   actualizarLink();
 }
 const listo = () => total() >= CFG.minimo && !faltantes().length;

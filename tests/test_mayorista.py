@@ -237,7 +237,8 @@ def test_la_pagina_dice_las_condiciones_de_compra(cliente):
     assert "no quedan aseguradas" in texto
     assert "Andreani" in texto
     assert "a cargo del comprador" in texto
-    assert "transferencia o efectivo" in texto
+    assert "siempre por transferencia" in texto
+    assert "efectivo" not in texto
 
 
 def test_el_favicon_y_los_iconos_se_sirven(cliente):
