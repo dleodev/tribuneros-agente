@@ -65,7 +65,7 @@ services:
     expose:
       - "8000"
     environment:
-      PROVEEDOR: ${PROVEEDOR:-gemini}
+      PROVEEDOR: ${PROVEEDOR:-openai}
       OPENAI_API_KEY: ${OPENAI_API_KEY}
       MODELO_OPENAI: ${MODELO_OPENAI:-gpt-5.5}
       GOOGLE_API_KEY: ${GOOGLE_API_KEY}
@@ -101,7 +101,7 @@ services:
     expose:
       - "8000"
     environment:
-      PROVEEDOR: ${PROVEEDOR:-gemini}
+      PROVEEDOR: ${PROVEEDOR:-openai}
       OPENAI_API_KEY: ${OPENAI_API_KEY}
       MODELO_OPENAI: ${MODELO_OPENAI:-gpt-5.5}
       GOOGLE_API_KEY: ${GOOGLE_API_KEY}
