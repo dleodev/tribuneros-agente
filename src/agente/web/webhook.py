@@ -108,9 +108,13 @@ def crear_app(
             mensajes: list[str] = []
             if not falla:
                 try:
-                    mensajes = await asyncio.to_thread(
-                        agente.responder_partido, texto, conversacion
+                    # Un solo mensaje, entero. Partido en varios globos,
+                    # WhatsApp a veces los entrega desordenados (llegaba el
+                    # "¿en qué te ayudo?" antes que el saludo).
+                    respuesta = await asyncio.to_thread(
+                        agente.responder, texto, conversacion
                     )
+                    mensajes = [respuesta.texto]
                 except Exception as e:  # noqa: BLE001
                     falla = f"{type(e).__name__}: {e}"
                 else:
