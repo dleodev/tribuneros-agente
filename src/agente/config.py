@@ -70,7 +70,10 @@ class Config:
 
     @classmethod
     def desde_entorno(
-        cls, proveedor: str | None = None, modelo: str | None = None
+        cls,
+        proveedor: str | None = None,
+        modelo: str | None = None,
+        exigir_clave: bool = True,
     ) -> "Config":
         """Arma la configuración leyendo el .env.
 
@@ -88,7 +91,9 @@ class Config:
         nombre_clave = CLAVE_POR_PROVEEDOR[proveedor]
         api_key = (os.getenv(nombre_clave) or "").strip()
 
-        if not api_key:
+        # El webhook pide exigir_clave=False: sin clave arranca igual y pasa
+        # cada conversación a una persona (ver web/webhook.py).
+        if not api_key and exigir_clave:
             raise ErrorDeConfiguracion(
                 f"Falta la clave de {proveedor}. "
                 f"Abrí el archivo .env y completá {nombre_clave}."

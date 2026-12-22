@@ -55,7 +55,7 @@ def main() -> int:
     )
 
     try:
-        config = Config.desde_entorno()
+        config = Config.desde_entorno(exigir_clave=False)
         app = crear_app(config)
     except (ErrorDeConfiguracion, ValueError) as e:
         print(f"{ROJO}{e}{FIN}")

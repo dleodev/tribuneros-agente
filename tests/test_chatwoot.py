@@ -77,8 +77,40 @@ class ChatwootFalso(Chatwoot):
         return [
             l["datos"]["content"]
             for l in self.llamadas
-            if l["camino"].endswith("/messages") and l["datos"]
+            if l["camino"].endswith("/messages")
+            and l["datos"]
+            and not l["datos"].get("private")
         ]
+
+    def notas(self) -> list[str]:
+        """Las notas privadas: las ve el equipo, no el cliente."""
+        return [
+            l["datos"]["content"]
+            for l in self.llamadas
+            if l["camino"].endswith("/messages")
+            and l["datos"]
+            and l["datos"].get("private")
+        ]
+
+    def etiquetas_puestas(self) -> list[list[str]]:
+        return [
+            l["datos"]["labels"]
+            for l in self.llamadas
+            if l["metodo"] == "POST" and l["camino"].endswith("/labels")
+        ]
+
+
+class AvisoFalso:
+    """El correo, pero anotado en una lista en vez de mandado."""
+
+    configurado = True
+
+    def __init__(self):
+        self.correos: list[tuple[str, str]] = []
+
+    def enviar(self, asunto, cuerpo):
+        self.correos.append((asunto, cuerpo))
+        return True
 
 
 # -- Traducir lo que llega ----------------------------------------------------
@@ -347,7 +379,7 @@ async def _anotar(donde, conversacion, texto):
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 
-def cliente(canal, agente, token="secreto", buffer_segundos=0):
+def cliente(canal, agente, token="secreto", buffer_segundos=0, aviso=None):
     """Levanta el webhook con las piezas de mentira adentro."""
     pytest.importorskip("httpx", reason="TestClient de FastAPI necesita httpx")
     from fastapi.testclient import TestClient
@@ -360,7 +392,9 @@ def cliente(canal, agente, token="secreto", buffer_segundos=0):
     config.chatwoot_webhook_token = token
     config.buffer_segundos = buffer_segundos
 
-    return TestClient(crear_app(config, agente=agente, canal=canal))
+    return TestClient(
+        crear_app(config, agente=agente, canal=canal, aviso=aviso or AvisoFalso())
+    )
 
 
 def test_el_mensaje_da_la_vuelta_completa():
@@ -404,18 +438,78 @@ def test_su_propia_respuesta_no_dispara_otra():
     assert canal.envios() == []
 
 
-def test_si_el_modelo_falla_se_le_avisa_a_la_persona():
-    """Un error con una persona no puede dejarla esperando en silencio."""
+def test_si_el_modelo_falla_no_se_le_manda_nada_y_pasa_a_humano():
+    """Lo pidió el negocio: ni el error ni un "perdón" le llegan al cliente.
+    La conversación pasa a una persona, con nota privada y correo al dueño."""
+    from test_agente import agente_falso
+
+    canal = ChatwootFalso(etiquetas_remotas=["mayorista"])
+    agente = agente_falso([])  # sin respuestas: el modelo falso revienta
+    aviso = AvisoFalso()
+
+    with cliente(canal, agente, aviso=aviso) as web:
+        web.post("/chatwoot/secreto", json=evento("hola"))
+
+    assert canal.envios() == []
+    # Conserva las etiquetas que ya tenía y suma la de traspaso.
+    assert canal.etiquetas_puestas() == [["mayorista", "humano"]]
+    assert len(canal.notas()) == 1 and "pasó a una persona" in canal.notas()[0]
+    assert len(aviso.correos) == 1
+    asunto, cuerpo = aviso.correos[0]
+    assert "pasó a humano" in asunto
+    assert "hola" in cuerpo and "conversations/" in cuerpo
+
+
+def test_una_respuesta_vacia_tambien_pasa_a_humano():
     from test_agente import agente_falso
 
     canal = ChatwootFalso()
-    agente = agente_falso([])  # sin respuestas: el modelo falso revienta
+    aviso = AvisoFalso()
 
-    with cliente(canal, agente) as web:
+    with cliente(canal, agente_falso(["   "]), aviso=aviso) as web:
         web.post("/chatwoot/secreto", json=evento("hola"))
 
-    assert len(canal.envios()) == 1
-    assert "rompió" in canal.envios()[0]
+    assert canal.envios() == []
+    assert canal.etiquetas_puestas() == [["humano"]]
+    assert len(aviso.correos) == 1
+
+
+def test_si_ya_tiene_la_etiqueta_no_la_duplica():
+    canal = ChatwootFalso(etiquetas_remotas=["Humano"])
+    canal.pasar_a_humano("12")
+    assert canal.etiquetas_puestas() == [["Humano"]]
+
+
+def test_sin_clave_del_modelo_arranca_igual_y_pasa_a_humano():
+    """Caerse sería peor: Chatwoot le pegaría a una puerta cerrada."""
+    pytest.importorskip("httpx")
+    from fastapi.testclient import TestClient
+
+    from agente.config import Config
+    from agente.web.webhook import crear_app
+
+    config = Config(
+        proveedor="gemini", modelo="gemini-x", api_key="",
+        max_tokens=100, memoria_mensajes=5, prompt_sistema=Path("x.md"),
+    )
+    config.chatwoot_webhook_token = "secreto"
+    config.buffer_segundos = 0
+    canal = ChatwootFalso()
+    aviso = AvisoFalso()
+
+    with TestClient(crear_app(config, canal=canal, aviso=aviso)) as web:
+        salud = web.get("/salud")
+        web.post("/chatwoot/secreto", json=evento("hola"))
+
+    assert salud.status_code == 200
+    assert salud.json()["estado"] == "sin_modelo"
+    assert canal.envios() == []
+    assert canal.etiquetas_puestas() == [["humano"]]
+    # Uno al arrancar y uno por la conversación.
+    assert [a for a, _ in aviso.correos] == [
+        "⚠️ Tribuneros: el agente arrancó sin modelo",
+        "⚠️ Tribuneros: el agente falló y pasó a humano",
+    ]
 
 
 def test_el_salud_contesta():

@@ -65,7 +65,7 @@ services:
     expose:
       - "8000"
     environment:
-      PROVEEDOR: ${PROVEEDOR:-openai}
+      PROVEEDOR: ${PROVEEDOR:-gemini}
       OPENAI_API_KEY: ${OPENAI_API_KEY}
       MODELO_OPENAI: ${MODELO_OPENAI:-gpt-5.5}
       GOOGLE_API_KEY: ${GOOGLE_API_KEY}
@@ -82,6 +82,11 @@ services:
       CHATWOOT_CUENTA_ID: ${CHATWOOT_CUENTA_ID:-1}
       CHATWOOT_WEBHOOK_TOKEN: ${CHATWOOT_WEBHOOK_TOKEN}
       CHATWOOT_ETIQUETA_HUMANO: ${CHATWOOT_ETIQUETA_HUMANO:-humano}
+      # Si el modelo falla, la conversación pasa a humano y llega un correo.
+      # SMTP_CLAVE es una contraseña de aplicación de Gmail (ver alertas.py).
+      SMTP_USUARIO: ${SMTP_USUARIO:-}
+      SMTP_CLAVE: ${SMTP_CLAVE:-}
+      ALERTA_EMAIL: ${ALERTA_EMAIL:-}
       BUFFER_SEGUNDOS: ${BUFFER_SEGUNDOS:-60}
       PUERTO: "8000"
       TIENDANUBE_STORE_ID: ${TIENDANUBE_STORE_ID:-}
@@ -101,7 +106,7 @@ services:
     expose:
       - "8000"
     environment:
-      PROVEEDOR: ${PROVEEDOR:-openai}
+      PROVEEDOR: ${PROVEEDOR:-gemini}
       OPENAI_API_KEY: ${OPENAI_API_KEY}
       MODELO_OPENAI: ${MODELO_OPENAI:-gpt-5.5}
       GOOGLE_API_KEY: ${GOOGLE_API_KEY}

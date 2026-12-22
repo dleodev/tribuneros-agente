@@ -287,6 +287,33 @@ class Chatwoot(Canal):
             ) from None
         return json.loads(crudo) if crudo else {}
 
+    def pasar_a_humano(self, conversacion: str, nota: str = "") -> None:
+        """Le pone la etiqueta de traspaso y deja una nota privada.
+
+        Es lo que se hace cuando el agente falla: al cliente no le llega
+        nada, y desde ese momento el bot se calla en esa conversación hasta
+        que alguien saque la etiqueta. La nota es privada: la ve el equipo
+        en la bandeja, nunca el cliente.
+        """
+        if self.etiqueta_humano:
+            etiquetas = [str(e) for e in self._etiquetas_de(conversacion)]
+            if self.etiqueta_humano not in {e.strip().lower() for e in etiquetas}:
+                etiquetas.append(self.etiqueta_humano)
+            # Este endpoint reemplaza la lista entera: por eso van también
+            # las que ya tenía.
+            self._api(
+                "POST",
+                f"conversations/{conversacion}/labels",
+                {"labels": etiquetas},
+            )
+
+        if nota:
+            self._api(
+                "POST",
+                f"conversations/{conversacion}/messages",
+                {"content": nota, "message_type": "outgoing", "private": True},
+            )
+
     def escribiendo(self, conversacion: str, encendido: bool = True) -> None:
         """El "escribiendo..." mientras el modelo piensa.
 
