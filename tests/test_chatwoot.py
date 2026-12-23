@@ -586,3 +586,24 @@ def test_no_baja_fotos_de_cualquier_sitio():
         canal._enviar_foto("12", "https://sitio-malo.example.com/foto.png")
     with pytest.raises(ValueError):
         canal._enviar_foto("12", "https://mitiendanube.com.sitio-malo.example.com/foto.png")
+
+
+def test_la_etiqueta_reiniciar_borra_la_memoria_y_se_saca_sola():
+    """Para probar de cero: etiqueta 'reiniciar' + "hola" = cliente nuevo."""
+    from test_agente import agente_falso
+
+    canal = ChatwootFalso(etiquetas_remotas=["reiniciar", "mayorista"])
+    agente = agente_falso(["Primera", "Segunda"])
+    agente.responder("algo viejo", conversacion="12")
+    assert agente.historial("12")
+
+    with cliente(canal, agente) as web:
+        web.post(
+            "/chatwoot/secreto",
+            json=evento("hola", etiquetas=["reiniciar", "mayorista"]),
+        )
+
+    assert canal.etiquetas_puestas() == [["mayorista"]]
+    # Arrancó de cero: la memoria tiene solo este intercambio.
+    assert [m.content for m in agente.historial("12")][0] == "hola"
+    assert len(canal.envios()) == 1

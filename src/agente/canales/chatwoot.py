@@ -52,6 +52,9 @@ ESPERA_DE_RED = 20
 # bajar cualquier dirección, que sería un agujero.
 ETIQUETA_DE_FOTO = re.compile(r"\[foto:\s*(https?://[^\s\]]+)\]", re.IGNORECASE)
 MAXIMO_DE_FOTOS = 3
+
+# La etiqueta que borra la memoria del agente en esa conversación.
+ETIQUETA_REINICIAR = "reiniciar"
 PESO_MAXIMO_DE_FOTO = 5 * 1024 * 1024
 TIPOS_DE_FOTO = {"image/jpeg": "jpg", "image/png": "png"}
 
@@ -164,6 +167,34 @@ class Chatwoot(Canal):
             self._ya_contestados.append(mensaje.identificador)
 
         return True
+
+    def pide_reiniciar(self, mensaje: MensajeEntrante) -> bool:
+        """Si la conversación tiene la etiqueta para borrar la memoria.
+
+        Sirve para probar: ponés `reiniciar` en la conversación desde la
+        bandeja, escribís "hola" y el agente arranca de cero, como con un
+        cliente nuevo. La etiqueta se saca sola después.
+        """
+        evento = mensaje.datos
+        if _tipo_de_mensaje(evento) != "incoming" or evento.get("private"):
+            return False
+        return ETIQUETA_REINICIAR in self._etiquetas_del_evento(evento)
+
+    def sacar_etiqueta(self, conversacion: str, etiqueta: str) -> None:
+        etiquetas = [
+            str(e) for e in self._etiquetas_de(conversacion)
+            if str(e).strip().lower() != etiqueta
+        ]
+        self._api(
+            "POST", f"conversations/{conversacion}/labels", {"labels": etiquetas}
+        )
+
+    def _etiquetas_del_evento(self, evento: dict) -> set[str]:
+        conversacion = evento.get("conversation") or {}
+        etiquetas = conversacion.get("labels")
+        if etiquetas is None:
+            etiquetas = self._etiquetas_de(conversacion.get("id"))
+        return {str(e).strip().lower() for e in etiquetas or []}
 
     def _la_atiende_una_persona(self, evento: dict) -> bool:
         """Si la conversación está marcada con la etiqueta de traspaso."""

@@ -238,6 +238,27 @@ def crear_app(
 
         entrante = canal.traducir(evento)
 
+        if entrante is not None and canal.pide_reiniciar(entrante):
+            # Primero se borra la memoria y se saca la etiqueta; después el
+            # mensaje sigue su camino normal y el agente lo atiende de cero.
+            if agente is not None:
+                await asyncio.to_thread(agente.olvidar, entrante.conversacion)
+            try:
+                await asyncio.to_thread(
+                    canal.sacar_etiqueta, entrante.conversacion, "reiniciar"
+                )
+            except Exception as e:  # noqa: BLE001
+                registro.error("[%s] no se pudo sacar 'reiniciar': %s",
+                               entrante.conversacion, e)
+            registro.info("[%s] memoria borrada (etiqueta reiniciar)",
+                          entrante.conversacion)
+            if isinstance(entrante.datos.get("conversation"), dict):
+                labels = entrante.datos["conversation"].get("labels")
+                if isinstance(labels, list):
+                    entrante.datos["conversation"]["labels"] = [
+                        l for l in labels if str(l).strip().lower() != "reiniciar"
+                    ]
+
         if entrante is None or not canal.deberia_responder(entrante):
             # No es un error: es la mayoría de lo que llega. Cada respuesta
             # que manda el propio agente vuelve como un evento más.
