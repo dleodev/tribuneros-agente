@@ -205,7 +205,27 @@ def test_el_prompt_sale_del_archivo():
 
     entrada = a._armar_entrada({"messages": []})
 
-    assert entrada[0].content == leer_prompt(a.config.prompt_sistema)
+    assert entrada[0].content.startswith(leer_prompt(a.config.prompt_sistema))
+
+
+def test_en_el_primer_mensaje_se_le_dice_que_salude():
+    from langchain_core.messages import HumanMessage
+
+    a = agente_falso(["x"])
+    a.config.cache = False
+    texto = a._armar_entrada({"messages": [HumanMessage("hola")]})[0].content
+    assert "PRIMER mensaje" in texto
+
+
+def test_si_ya_respondio_se_le_dice_que_no_salude_de_nuevo():
+    """Saludaba ("¡Hola! Soy Leo") en cada mensaje de la conversación."""
+    from langchain_core.messages import AIMessage, HumanMessage
+
+    a = agente_falso(["x"])
+    a.config.cache = False
+    historial = [HumanMessage("hola"), AIMessage("¡Hola! Soy Leo"), HumanMessage("precio?")]
+    texto = a._armar_entrada({"messages": historial})[0].content
+    assert "NO saludes" in texto and "PRIMER mensaje" not in texto
 
 
 def test_con_cache_el_prompt_va_marcado_para_claude():
@@ -216,7 +236,7 @@ def test_con_cache_el_prompt_va_marcado_para_claude():
     bloque = a._armar_entrada({"messages": []})[0].content[0]
 
     assert bloque["cache_control"] == {"type": "ephemeral"}
-    assert bloque["text"] == leer_prompt(a.config.prompt_sistema)
+    assert bloque["text"].startswith(leer_prompt(a.config.prompt_sistema))
 
 
 def test_sin_cache_el_prompt_va_pelado():
@@ -355,3 +375,21 @@ def test_la_transmision_se_puede_leer_dos_veces():
     assert primero == "hola que tal"
     assert segundo == "hola que tal", "la segunda lectura no puede venir vacía"
     assert t.resumen.texto == "hola que tal", "el resumen no se tiene que pisar"
+
+
+def test_la_primera_respuesta_siempre_saluda():
+    """El modelo a veces se salteaba el saludo; el código lo garantiza."""
+    a = agente_falso(["Tenemos la de Boca en M.", "Sale $45.000."])
+
+    primera = a.responder("quiero una de boca", conversacion="saludo")
+    segunda = a.responder("cuánto sale?", conversacion="saludo")
+
+    assert primera.texto.startswith("¡Hola! Soy Leo de Tribuneros")
+    assert "Tenemos la de Boca en M." in primera.texto
+    assert segunda.texto == "Sale $45.000."
+
+
+def test_si_ya_saluda_no_se_duplica():
+    a = agente_falso(["¡Hola! ¿Cómo estás? Soy Leo 👋"])
+    r = a.responder("hola", conversacion="saludo2")
+    assert r.texto.count("Hola") == 1

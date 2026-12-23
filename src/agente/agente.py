@@ -27,7 +27,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Iterator
 
-from langchain_core.messages import HumanMessage, SystemMessage, ToolMessage
+from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
 from langgraph.graph import END, START, MessagesState, StateGraph
 from langgraph.prebuilt import ToolNode, tools_condition
 
@@ -155,9 +155,16 @@ class Agente:
         arrancar: por eso podés editar prompts/sistema.md sin reiniciar.
         """
         recientes = _recortar(estado["messages"], self.config.memoria_mensajes)
-        return [self._sistema(), *recientes]
+        # Si ya contestó antes en esta conversación, se lo decimos explícito:
+        # deducirlo del historial no alcanza, y el modelo terminaba saludando
+        # ("¡Hola! Soy Leo...") en cada mensaje.
+        ya_respondio = any(
+            isinstance(m, AIMessage) and _texto_de(m).strip()
+            for m in estado["messages"]
+        )
+        return [self._sistema(ya_respondio), *recientes]
 
-    def _sistema(self) -> SystemMessage:
+    def _sistema(self, ya_respondio: bool = False) -> SystemMessage:
         """El prompt del sistema, marcado para que el proveedor lo cachee.
 
         El prompt viaja entero en CADA mensaje. Si es largo, lo estás pagando
@@ -173,7 +180,17 @@ class Agente:
         (más o menos 1.000 tokens). Con un prompt corto no pasa nada malo,
         simplemente no se cachea.
         """
-        texto = leer_prompt(self.config.prompt_sistema)
+        texto = leer_prompt(self.config.prompt_sistema) + (
+            "\n\n## Esta conversación\n\n"
+            + (
+                "YA le respondiste antes a esta persona. NO saludes: nada de "
+                "\"¡Hola!\", \"¿Cómo estás?\" ni \"Soy Leo\". Respondé directo "
+                "a lo que dice ahora."
+                if ya_respondio
+                else "Es el PRIMER mensaje de esta persona: saludá una sola vez, "
+                "como dice el prompt."
+            )
+        )
 
         if self.config.cache and self.config.proveedor == "claude":
             return SystemMessage(
@@ -197,11 +214,23 @@ class Agente:
         una conversación separada, con su propia memoria. En Telegram o
         WhatsApp acá va el número o el chat_id de la persona.
         """
+        es_la_primera = not any(
+            isinstance(m, AIMessage) and _texto_de(m).strip()
+            for m in self.historial(conversacion)
+        )
         salida = self.grafo.invoke(
             {"messages": [HumanMessage(texto)]},
             config=self._config_hilo(conversacion),
         )
-        return _a_respuesta(salida["messages"][-1], self.config.modelo)
+        respuesta = _a_respuesta(salida["messages"][-1], self.config.modelo)
+
+        # El saludo va una sola vez, en la primera respuesta. El prompt lo
+        # pide, pero el modelo a veces se lo saltea; acá queda garantizado.
+        if es_la_primera and respuesta.texto.strip() and not _arranca_saludando(
+            respuesta.texto
+        ):
+            respuesta.texto = f"{SALUDO}\n\n{respuesta.texto.lstrip()}"
+        return respuesta
 
     def responder_en_vivo(
         self, texto: str, conversacion: str = "local"
@@ -280,6 +309,14 @@ class Agente:
 
 
 # -- Ayudantes ----------------------------------------------------------------
+
+SALUDO = "¡Hola! Soy Leo de Tribuneros 👋"
+
+
+def _arranca_saludando(texto: str) -> bool:
+    inicio = texto.strip().lstrip("¡¿ ").lower()
+    return inicio.startswith(("hola", "buenas", "buen día", "buenos"))
+
 
 
 def _recortar(mensajes: list, tope: int) -> list:
